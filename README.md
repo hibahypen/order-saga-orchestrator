@@ -80,15 +80,15 @@ python -m venv .venv
 ## Conception (LAB 8, Problème 2)
 
 **9. Passage d'une commande**
-- a. **Microservices concernés :** Auth (identité du client), Catalog (prix), Orders, Inventory (stock), Payments et Shipping.
-- b. **Transactions locales :**
+- a. Microservices concernés : Auth (identité du client), Catalog (prix), Orders, Inventory (stock), Payments et Shipping.
+- b. Transactions locales :
   - Orders insère la commande en `PENDING_PAYMENT`, et Inventory décrémente le stock réservé (appel gRPC depuis Orders) ;
   - Payments insère le paiement `SUCCESS`, et Orders passe la commande en `PAID` ;
   - Shipping insère l'expédition `PREPARING`.
 
   Auth et Catalog sont seulement lus.
-- c. **Ce qui se passe en cas d'échec après des commits :** chaque base est indépendante, donc rien n'annule automatiquement ce qui a déjà été validé. Si Shipping échoue après le paiement, le client est débité, le stock reste bloqué et la commande est `PAID`, mais elle ne sera jamais expédiée. La plateforme reste dans cet état incohérent tant que personne n'intervient.
-- d. **Transactions de compensation :**
+- c. Ce qui se passe en cas d'échec après des commits : chaque base est indépendante, donc rien n'annule automatiquement ce qui a déjà été validé. Si Shipping échoue après le paiement, le client est débité, le stock reste bloqué et la commande est `PAID`, mais elle ne sera jamais expédiée. La plateforme reste dans cet état incohérent tant que personne n'intervient.
+- d. Transactions de compensation :
 
 | Transaction locale | Compensation |
 |---|---|
@@ -97,9 +97,9 @@ python -m venv .venv
 | Orders + Inventory : commande et réservation | `POST /api/orders/{orderId}/cancel` → `CANCELLED`, puis Orders libère le stock dans Inventory |
 
 **10. Choix : orchestration.**
-- **Un processus strictement ordonné :** quatre participants, et les compensations doivent s'exécuter dans l'ordre inverse. Un orchestrateur porte cette logique à un seul endroit.
-- **Un état consultable :** le journal `saga_db` donne l'état de chaque saga, ce qui facilite le suivi, la gestion des délais d'attente, les nouvelles tentatives et le débogage.
-- **L'indépendance des services :** l'orchestrateur appelle les commandes REST que les services de l'équipe exposent déjà (`cancel`, `refund`, changement de statut), sans modifier leur code.
+- Un processus strictement ordonné : quatre participants, et les compensations doivent s'exécuter dans l'ordre inverse. Un orchestrateur porte cette logique à un seul endroit.
+- Un état consultable : le journal `saga_db` donne l'état de chaque saga, ce qui facilite le suivi, la gestion des délais d'attente, les nouvelles tentatives et le débogage.
+- L'indépendance des services : l'orchestrateur appelle les commandes REST que les services de l'équipe exposent déjà (`cancel`, `refund`, changement de statut), sans modifier leur code.
 
 En chorégraphie, chaque service devrait écouter les événements des autres et savoir quoi compenser. La logique serait dispersée, l'état global d'une commande ne serait visible nulle part, et des dépendances en boucle apparaîtraient entre services.
 
